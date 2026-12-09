@@ -92,7 +92,8 @@ Super is the key with the Windows logo. If the colors look wrong, press **Super 
 
 | Path | What it sets up |
 |---|---|
-| `hypr/` | Hyprland: monitors, workspaces, animations, the idle and lock screens, screen shaders and my own keys |
+| `hypr/` | Hyprland: monitors (laid out automatically for whatever screen is plugged in), workspaces, animations, the idle and lock screens, screen shaders and my own keys |
+| `uwsm/` | Makes the NVIDIA GPU Hyprland's main GPU on Intel + NVIDIA laptops, so an HDMI screen on the NVIDIA port gets a picture |
 | `waybar/` | The status bar |
 | `rofi/` | The app launcher and menus |
 | `dunst/` | Notifications |

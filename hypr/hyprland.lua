@@ -28,14 +28,6 @@ hl.bind("SUPER + SHIFT + Z", hl.dsp.exec_cmd("/home/el/.local/bin/audio-output-m
     description = "[Audio] choose sound output",
 })
 
--- Caps Lock is an extra Esc (for leaving insert mode in Neovim);
--- Shift + Caps Lock still toggles Caps Lock.
-hl.config({
-	input = {
-		kb_options = "caps:escape_shifted_capslock",
-	},
-})
-
 -- Your Hyprland configuration. HyDE never overwrites this file.
 --
 -- It loads after HyDE's own binds, so settings here take precedence. Replacing
@@ -75,11 +67,19 @@ hl.config({
 -- and silently fell back to 1.33333, so the saved layout no longer matched the
 -- real one and the two screens overlapped by 134 px.
 --
--- Anything plugged in later and not named below is covered by the first rule.
+-- Anything plugged in later is covered by the first rule for mode and scale.
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
--- Laptop on the left, 4K on its right, bottom edges level
--- (eDP-2 2560x1600 → 1.6 → 1600x1000; HDMI-A-1 3840x2160 → 1.5 → 2560x1440).
-hl.monitor({ output = "eDP-2", mode = "preferred", position = "0x440", scale = "auto" })
-hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "1600x0", scale = "auto" })
+-- Positions are worked out from whatever screen is actually connected, not
+-- from fixed numbers: laptop on the left, external screens to its right,
+-- bottom edges level. See monitor_layout.lua. Re-runs on every plug/unplug.
+local monitor_layout = require("monitor_layout")
+monitor_layout.apply()
+hl.on("hyprland.start", monitor_layout.apply)
+hl.on("monitor.added", monitor_layout.apply_later)
+hl.on("monitor.removed", monitor_layout.apply_later)
+
+-- Keyboard: Caps Lock is a second Esc, so in Neovim it leaves insert mode.
+-- Shift + Caps Lock is still the real Caps Lock.
+hl.config({ input = { kb_options = "caps:escape_shifted_capslock" } })
