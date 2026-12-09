@@ -39,14 +39,15 @@ end
 -- Hyprland only accepts a scale that gives a whole number of logical pixels
 -- both ways. With g = gcd(width, height), those scales are exactly g / k for a
 -- whole k, so pick the k closest to the wanted scale.
-local function clean_scale(w, h, want)
+local function clean_scale(w, h, want, lo, hi)
+	lo, hi = lo or MIN_SCALE, hi or MAX_SCALE
 	local g = gcd(w, h)
 	local best, best_err = 1, math.huge
-	for k = math.max(1, math.floor(g / MAX_SCALE)), math.ceil(g / MIN_SCALE) do
+	for k = math.max(1, math.floor(g / hi)), math.ceil(g / lo) do
 		local s = g / k
 		-- Wayland's fractional-scale protocol also counts in 1/120 steps.
 		local steps = s * 120
-		if s >= MIN_SCALE and s <= MAX_SCALE and math.abs(steps - math.floor(steps + 0.5)) < 1e-6 then
+		if s >= lo and s <= hi and math.abs(steps - math.floor(steps + 0.5)) < 1e-6 then
 			local err = math.abs(s - want)
 			if err < best_err then
 				best, best_err = s, err
@@ -192,7 +193,8 @@ function M.apply()
 			local scale
 			if override then
 				-- Snap to the nearest scale Hyprland accepts, as Hyprland itself would.
-				scale = clean_scale(m.width, m.height, override.scale)
+				-- The automatic mode's 0.75-3 limits don't apply to your own choice.
+				scale = clean_scale(m.width, m.height, override.scale, 0.25, 4)
 			else
 				scale = pick_scale(m, builtin)
 			end
