@@ -13,6 +13,9 @@
 --
 -- It re-runs on every plug and unplug, so a different monitor on the same
 -- HDMI port gets its own scale and position with no editing.
+--
+-- A scale or mode you set in the display settings app (nwg-displays) beats
+-- the automatic one, and is remembered for that monitor (see below).
 
 local M = {}
 
@@ -66,19 +69,141 @@ local function pick_scale(m, builtin)
 	return clean_scale(m.width, m.height, ppi / target)
 end
 
+-- ---------------------------------------------------------------------------
+-- Choices made in the display settings app (nwg-displays) win.
+--
+-- nwg-displays saves to monitors.lua by port name (HDMI-A-1), which would
+-- wrongly carry one monitor's scale over to the next monitor on that port. So
+-- whenever monitors.lua changes, its scale and mode are copied into
+-- monitor_overrides.lua under the name of the monitor that was plugged in at
+-- the time ("OTS DS321RMC"). That monitor gets that scale every time after;
+-- any other monitor still gets the automatic one. To go back to automatic
+-- for a monitor, delete its entry from monitor_overrides.lua.
+-- ---------------------------------------------------------------------------
+
+local HYPR_DIR = os.getenv("HOME") .. "/.config/hypr/"
+local NWG_FILE = HYPR_DIR .. "monitors.lua"
+local OVERRIDES_FILE = HYPR_DIR .. "monitor_overrides.lua"
+
+local function read_file(path)
+	local f = io.open(path, "r")
+	if not f then
+		return nil
+	end
+	local text = f:read("a")
+	f:close()
+	return text
+end
+
+-- The monitor's own name without its serial number (some monitors report a
+-- different serial from one plug-in to the next).
+local function monitor_key(m)
+	local key = m.description or m.name
+	if m.serial and m.serial ~= "" then
+		local tail = " " .. m.serial
+		if key:sub(-#tail) == tail then
+			key = key:sub(1, -#tail - 1)
+		end
+	end
+	return key
+end
+
+-- Run monitors.lua with a stand-in hl.monitor that only records what it asks for.
+local function read_nwg(text)
+	local specs = {}
+	local env = { hl = { monitor = function(spec)
+		if type(spec) == "table" and spec.output then
+			specs[spec.output] = spec
+		end
+	end } }
+	local chunk = load(text, "monitors.lua", "t", env)
+	if chunk then
+		pcall(chunk)
+	end
+	return specs
+end
+
+local function load_overrides()
+	local text = read_file(OVERRIDES_FILE)
+	local chunk = text and load(text, "monitor_overrides.lua", "t", {})
+	local ok, data = false, nil
+	if chunk then
+		ok, data = pcall(chunk)
+	end
+	if not ok or type(data) ~= "table" then
+		data = {}
+	end
+	data.monitors = data.monitors or {}
+	return data
+end
+
+local function save_overrides(data)
+	local lines = {
+		"-- Written by monitor_layout.lua from what you saved in the display settings",
+		"-- app. One entry per monitor; delete an entry to go back to automatic.",
+		"return {",
+		string.format("\tsource = %q,", data.source or ""),
+		"\tmonitors = {",
+	}
+	local keys = {}
+	for k in pairs(data.monitors) do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	for _, k in ipairs(keys) do
+		local o = data.monitors[k]
+		table.insert(lines, string.format("\t\t[%q] = { scale = %s, mode = %q },", k, tostring(o.scale), o.mode or "preferred"))
+	end
+	table.insert(lines, "\t},")
+	table.insert(lines, "}")
+	local f = io.open(OVERRIDES_FILE, "w")
+	if f then
+		f:write(table.concat(lines, "\n") .. "\n")
+		f:close()
+	end
+end
+
+-- If the display settings app saved something new, remember it per monitor.
+local function sync_overrides(monitors)
+	local data = load_overrides()
+	local text = read_file(NWG_FILE)
+	if text and text ~= data.source then
+		local specs = read_nwg(text)
+		for _, m in ipairs(monitors) do
+			local spec = specs[m.name]
+			if spec and tonumber(spec.scale) then
+				data.monitors[monitor_key(m)] = { scale = tonumber(spec.scale), mode = spec.mode }
+			end
+		end
+		data.source = text
+		save_overrides(data)
+	end
+	return data.monitors
+end
+
 function M.apply()
+	local monitors = hl.get_monitors()
+	local overrides = sync_overrides(monitors)
 	local screens = {}
-	for _, m in ipairs(hl.get_monitors()) do
+	for _, m in ipairs(monitors) do
 		if m.enabled ~= false and not m.mirror_of then
 			local builtin = is_builtin(m.name) and true or false
-			local scale = pick_scale(m, builtin)
+			local override = overrides[monitor_key(m)]
+			local scale
+			if override then
+				-- Snap to the nearest scale Hyprland accepts, as Hyprland itself would.
+				scale = clean_scale(m.width, m.height, override.scale)
+			else
+				scale = pick_scale(m, builtin)
+			end
 			local w = math.floor(m.width / scale + 0.5)
 			local h = math.floor(m.height / scale + 0.5)
 			-- transforms 1, 3, 5, 7 are 90/270 degree rotations
 			if m.transform % 2 == 1 then
 				w, h = h, w
 			end
-			table.insert(screens, { m = m, w = w, h = h, scale = scale, builtin = builtin })
+			local mode = override and override.mode or "preferred"
+			table.insert(screens, { m = m, w = w, h = h, scale = scale, mode = mode, builtin = builtin })
 		end
 	end
 
@@ -97,7 +222,7 @@ function M.apply()
 	local x = 0
 	for _, s in ipairs(screens) do
 		local pos = string.format("%dx%d", x, tallest - s.h)
-		hl.monitor({ output = s.m.name, mode = "preferred", position = pos, scale = s.scale })
+		hl.monitor({ output = s.m.name, mode = s.mode, position = pos, scale = s.scale })
 		x = x + s.w
 	end
 

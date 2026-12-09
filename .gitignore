@@ -11,3 +11,6 @@ fastfetch/logo/
 gtk-3.0/bookmarks
 hyde/themes/*/wallpapers*/
 *.bak*
+
+# Per-machine monitor choices written by hypr/monitor_layout.lua
+hypr/monitor_overrides.lua
