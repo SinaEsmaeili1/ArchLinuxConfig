@@ -80,6 +80,13 @@ hl.on("hyprland.start", monitor_layout.apply)
 hl.on("monitor.added", monitor_layout.apply_later)
 hl.on("monitor.removed", monitor_layout.apply_later)
 
+-- HDMI "no signal" fix. Hyprland sends extra HDMI data by default (a content
+-- type tag and colour-management metadata). Older monitor scalers, like the
+-- OTS DS321RMC on HDMI-A-1, reject that signal and stay dark even though
+-- Hyprland and the NVIDIA driver both report the output as on. Plain signal
+-- only. (Turning both off gave a picture on 2026-12-09.)
+hl.config({ render = { send_content_type = false, cm_enabled = false } })
+
 -- Keyboard: Caps Lock is a second Esc, so in Neovim it leaves insert mode.
 -- Shift + Caps Lock is still the real Caps Lock.
 hl.config({ input = { kb_options = "caps:escape_shifted_capslock" } })
