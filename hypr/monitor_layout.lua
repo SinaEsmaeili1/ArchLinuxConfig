@@ -5,9 +5,9 @@
 --
 --   * scale comes from the screen's real pixel density (its pixels divided by
 --     the physical size it reports), not from its resolution alone. Hyprland's
---     own "auto" gives every 1080p screen 1.0, so a 32" 1080p monitor came out
---     huge. Here a 32" 1080p gets 0.75 and a 24" 1080p stays 1.0, and the
---     laptop panel gets 1.6.
+--     own "auto" gives every screen of the same resolution the same scale,
+--     however big or small the screen is. Here a large screen with big pixels
+--     gets a smaller scale and a small dense one a larger scale.
 --   * the built-in panel (eDP*/LVDS*/DSI*) goes on the far left, every external
 --     screen to its right in connector order, all bottom edges level.
 --
@@ -73,11 +73,11 @@ end
 -- ---------------------------------------------------------------------------
 -- Choices made in the display settings app (nwg-displays) win.
 --
--- nwg-displays saves to monitors.lua by port name (HDMI-A-1), which would
+-- nwg-displays saves to monitors.lua by port name (e.g. HDMI-A-1), which would
 -- wrongly carry one monitor's scale over to the next monitor on that port. So
 -- whenever monitors.lua changes, its scale and mode are copied into
 -- monitor_overrides.lua under the name of the monitor that was plugged in at
--- the time ("OTS DS321RMC"). That monitor gets that scale every time after;
+-- the time (its make and model). That monitor gets that scale every time after;
 -- any other monitor still gets the automatic one. To go back to automatic
 -- for a monitor, delete its entry from monitor_overrides.lua.
 -- ---------------------------------------------------------------------------
@@ -228,33 +228,6 @@ function M.apply()
 		x = x + s.w
 	end
 
-	M.wake_external_later()
-end
-
--- Some monitors (the OTS DS321RMC on HDMI) stay dark after a modeset even
--- though Hyprland and the driver say the output is on. Switching the output
--- off and on again once things have settled brings the picture back, so do
--- that for every external screen after each layout change.
-local wake_timer
-
-function M.wake_external_later()
-	if wake_timer then
-		wake_timer:set_enabled(false)
-	end
-	wake_timer = hl.timer(function()
-		for _, m in ipairs(hl.get_monitors()) do
-			if not is_builtin(m.name) then
-				hl.dispatch(hl.dsp.dpms({ action = "off", monitor = m.name }))
-			end
-		end
-		hl.timer(function()
-			for _, m in ipairs(hl.get_monitors()) do
-				if not is_builtin(m.name) then
-					hl.dispatch(hl.dsp.dpms({ action = "on", monitor = m.name }))
-				end
-			end
-		end, { timeout = 1500, type = "oneshot" })
-	end, { timeout = 2000, type = "oneshot" })
 end
 
 -- On plug-in, wait before re-arranging. The hotplug itself already does a
