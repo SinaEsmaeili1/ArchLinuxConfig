@@ -7,7 +7,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 BACKUP="$HOME/.config-backup-$(date +%Y%m%d-%H%M%S)"
-ITEMS=(hypr waybar kitty rofi dunst wlogout fastfetch fish gtk-3.0 Kvantum qt5ct qt6ct xsettingsd kdeglobals btop cava hyde)
+ITEMS=(hypr uwsm waybar kitty rofi dunst wlogout fastfetch fish gtk-3.0 Kvantum qt5ct qt6ct xsettingsd kdeglobals btop cava hyde)
 
 mkdir -p "$CONFIG" "$BACKUP" "$HOME/.local/bin"
 for item in "${ITEMS[@]}"; do
